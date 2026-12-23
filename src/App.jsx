@@ -19,6 +19,10 @@ export default function App() {
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [savingCategory, setSavingCategory] = useState(false);
+  const [showStockModal, setShowStockModal] = useState(false);
+  const [stockProduct, setStockProduct] = useState(null);
+  const [stockAdjustment, setStockAdjustment] = useState('0');
+  const [savingStock, setSavingStock] = useState(false);
 
   // Sanitize: strip trailing slashes so we never build "//api/..."
   const apiUrl = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
@@ -104,6 +108,12 @@ export default function App() {
     setShowForm(true);
   };
 
+  const openStockModal = (product) => {
+    setStockProduct(product);
+    setStockAdjustment('0');
+    setShowStockModal(true);
+  };
+
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -187,6 +197,35 @@ export default function App() {
     }
   };
 
+  const handleApplyStock = async () => {
+    if (!stockProduct) return;
+    const adjustment = Number(stockAdjustment);
+    if (!Number.isInteger(adjustment)) {
+      return alert('Adjustment must be a whole number (e.g. 10 or -2).');
+    }
+    const current = Number(stockProduct.quantity ?? 0);
+    if (current + adjustment < 0) {
+      return alert('Resulting stock cannot be negative.');
+    }
+
+    setSavingStock(true);
+    try {
+      await fetchJson(`/api/products/${stockProduct.id}/stock`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adjustment }),
+      });
+      setShowStockModal(false);
+      setStockProduct(null);
+      setStockAdjustment('0');
+      fetchProducts();
+    } catch (err) {
+      alert('Stock update failed: ' + err.message);
+    } finally {
+      setSavingStock(false);
+    }
+  };
+
   const totalItems = cart.reduce((sum, item) => sum + item.cartQuantity, 0);
 
   const filteredProducts = products.filter((p) => {
@@ -251,7 +290,10 @@ export default function App() {
               <p style={styles.price}>${p.price}</p>
               <p style={styles.stock}>In stock: {p.quantity}</p>
               <button style={styles.button} onClick={() => addToCart(p)}>Add to Cart</button>
-              <button style={styles.editBtn} onClick={() => openEdit(p)}>Edit</button>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                <button style={styles.editBtn} onClick={() => openEdit(p)}>Edit</button>
+                <button style={styles.stockBtn} onClick={() => openStockModal(p)}>Stock</button>
+              </div>
               <span style={styles.idBadge}>ID: {p.id} | Cat ID: {p.category_id ?? 'N/A'}</span>
             </div>
           ))
@@ -369,6 +411,39 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {showStockModal && stockProduct && (
+        <div style={styles.modalBg} onClick={() => !savingStock && setShowStockModal(false)}>
+          <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0 }}>Adjust Stock</h2>
+            <p style={{ margin: '0.25rem 0', color: '#555' }}><strong>{stockProduct.name}</strong></p>
+            <p style={{ margin: '0.25rem 0 1rem', color: '#555' }}>Current stock: <strong>{stockProduct.quantity}</strong></p>
+
+            <label style={styles.label}>Adjustment (use negative for shrinkage)</label>
+            <input
+              style={styles.input}
+              type="number"
+              step="1"
+              value={stockAdjustment}
+              onChange={(e) => setStockAdjustment(e.target.value)}
+              placeholder="e.g. 10 or -2"
+            />
+
+            <p style={{ fontSize: '0.85rem', color: '#777', marginTop: '0.75rem' }}>
+              New stock will be: {Number(stockProduct.quantity ?? 0) + (Number.isNaN(Number(stockAdjustment)) ? 0 : Number(stockAdjustment))}
+            </p>
+
+            <div style={{ display: 'flex', gap: '0.6rem', marginTop: '1rem' }}>
+              <button style={styles.saveBtn} onClick={handleApplyStock} disabled={savingStock}>
+                {savingStock ? 'Applying...' : 'Apply'}
+              </button>
+              <button style={styles.cancelBtn} onClick={() => setShowStockModal(false)} disabled={savingStock}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -393,6 +468,7 @@ const styles = {
   stock: { fontSize: '0.85rem', color: '#555', margin: 0 },
   button: { marginTop: '0.4rem', padding: '0.6rem 1.2rem', border: 'none', borderRadius: '2rem', background: 'linear-gradient(90deg, #8e2de2, #ff6ec7)', color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.9rem' },
   editBtn: { padding: '0.35rem 1rem', border: 'none', borderRadius: '2rem', background: '#f0f0f0', color: '#555', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.8rem' },
+  stockBtn: { padding: '0.35rem 1rem', border: 'none', borderRadius: '2rem', background: '#e8f7f1', color: '#00a37a', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.8rem' },
   idBadge: { marginTop: '0.4rem', fontSize: '0.72rem', color: '#6c5ce7', background: '#f3f0ff', border: '1px solid #e0d7ff', padding: '0.2rem 0.6rem', borderRadius: '999px', fontWeight: 600 },
   noResults: { gridColumn: '1 / -1', textAlign: 'center', color: '#777', fontSize: '1.1rem', padding: '2rem 0' },
   cartBar: { position: 'fixed', bottom: 0, left: 0, right: 0, background: '#2d3436', color: '#fff', display: 'flex', justifyContent: 'space-around', alignItems: 'center', padding: '1rem 2rem', fontSize: '1.1rem' },
