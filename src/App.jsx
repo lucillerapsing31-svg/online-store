@@ -226,6 +226,18 @@ export default function App() {
     }
   };
 
+  const handleDeleteProduct = async (product) => {
+    const ok = window.confirm(`Are you sure you want to delete "${product.name}"?`);
+    if (!ok) return;
+
+    try {
+      await fetchJson(`/api/products/${product.id}`, { method: 'DELETE' });
+      fetchProducts();
+    } catch (err) {
+      alert('Delete failed: ' + err.message);
+    }
+  };
+
   const totalItems = cart.reduce((sum, item) => sum + item.cartQuantity, 0);
 
   const filteredProducts = products.filter((p) => {
@@ -293,6 +305,7 @@ export default function App() {
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
                 <button style={styles.editBtn} onClick={() => openEdit(p)}>Edit</button>
                 <button style={styles.stockBtn} onClick={() => openStockModal(p)}>Stock</button>
+                <button style={styles.deleteBtn} onClick={() => handleDeleteProduct(p)}>Delete</button>
               </div>
               <span style={styles.idBadge}>ID: {p.id} | Cat ID: {p.category_id ?? 'N/A'}</span>
             </div>
@@ -469,6 +482,7 @@ const styles = {
   button: { marginTop: '0.4rem', padding: '0.6rem 1.2rem', border: 'none', borderRadius: '2rem', background: 'linear-gradient(90deg, #8e2de2, #ff6ec7)', color: '#fff', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.9rem' },
   editBtn: { padding: '0.35rem 1rem', border: 'none', borderRadius: '2rem', background: '#f0f0f0', color: '#555', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.8rem' },
   stockBtn: { padding: '0.35rem 1rem', border: 'none', borderRadius: '2rem', background: '#e8f7f1', color: '#00a37a', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.8rem' },
+  deleteBtn: { padding: '0.35rem 1rem', border: 'none', borderRadius: '2rem', background: '#ffecec', color: '#d63031', fontWeight: 'bold', cursor: 'pointer', fontSize: '0.8rem' },
   idBadge: { marginTop: '0.4rem', fontSize: '0.72rem', color: '#6c5ce7', background: '#f3f0ff', border: '1px solid #e0d7ff', padding: '0.2rem 0.6rem', borderRadius: '999px', fontWeight: 600 },
   noResults: { gridColumn: '1 / -1', textAlign: 'center', color: '#777', fontSize: '1.1rem', padding: '2rem 0' },
   cartBar: { position: 'fixed', bottom: 0, left: 0, right: 0, background: '#2d3436', color: '#fff', display: 'flex', justifyContent: 'space-around', alignItems: 'center', padding: '1rem 2rem', fontSize: '1.1rem' },
